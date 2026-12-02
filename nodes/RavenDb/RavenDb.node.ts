@@ -9,7 +9,8 @@ import type {
 } from 'n8n-workflow';
 import { NodeApiError, NodeConnectionTypes, NodeOperationError } from 'n8n-workflow';
 
-import { ravenDbApiRequest } from './GenericFunctions';
+import { ravenDbApiTest } from './transport/credentialTest';
+import { ravenDbRequest } from './transport/request';
 
 function parseJsonObject(
 	node: INode,
@@ -32,7 +33,9 @@ function parseJsonObject(
 	return parsed as IDataObject;
 }
 
-function unwrapResults(response: IDataObject | IDataObject[] | undefined): IDataObject[] | undefined {
+function unwrapResults(
+	response: IDataObject | IDataObject[] | undefined,
+): IDataObject[] | undefined {
 	const results = (response as IDataObject | undefined)?.Results;
 	return Array.isArray(results) ? (results as IDataObject[]) : undefined;
 }
@@ -56,6 +59,7 @@ export class RavenDb implements INodeType {
 			{
 				name: 'ravenDbApi',
 				required: true,
+				testedBy: 'ravenDbApiTest',
 			},
 		],
 		properties: [
@@ -151,7 +155,8 @@ export class RavenDb implements INodeType {
 				name: 'documentData',
 				type: 'json',
 				default: '{}',
-				description: 'JSON body to store for this document. RavenDB metadata (e.g. @collection) can be set under an "@metadata" key.',
+				description:
+					'JSON body to store for this document. RavenDB metadata (e.g. @collection) can be set under an "@metadata" key.',
 				required: true,
 				displayOptions: {
 					show: {
@@ -167,7 +172,8 @@ export class RavenDb implements INodeType {
 				typeOptions: { rows: 4 },
 				default: 'from "Orders"',
 				placeholder: 'from "Orders" where Company = $company',
-				description: 'RavenDB Query Language (RQL) statement to run. See docs.ravendb.net for RQL syntax.',
+				description:
+					'RavenDB Query Language (RQL) statement to run. See docs.ravendb.net for RQL syntax.',
 				required: true,
 				displayOptions: {
 					show: {
@@ -192,6 +198,10 @@ export class RavenDb implements INodeType {
 		],
 	};
 
+	methods = {
+		credentialTest: { ravenDbApiTest },
+	};
+
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const items = this.getInputData();
 		const returnData: INodeExecutionData[] = [];
@@ -203,19 +213,26 @@ export class RavenDb implements INodeType {
 			try {
 				const database = (this.getNodeParameter('database', i) as string).trim();
 				if (!database) {
-					throw new NodeOperationError(this.getNode(), 'Database Name is required', { itemIndex: i });
+					throw new NodeOperationError(this.getNode(), 'Database Name is required', {
+						itemIndex: i,
+					});
 				}
 				let responseData: IDataObject | IDataObject[] | undefined;
 
 				if (resource === 'document') {
 					const documentId = (this.getNodeParameter('documentId', i) as string).trim();
 					if (!documentId) {
-						throw new NodeOperationError(this.getNode(), 'Document ID is required', { itemIndex: i });
+						throw new NodeOperationError(this.getNode(), 'Document ID is required', {
+							itemIndex: i,
+						});
 					}
 
 					if (operation === 'get') {
-						responseData = await ravenDbApiRequest.call(this, 'GET', database, '/docs', undefined, {
-							id: documentId,
+						responseData = await ravenDbRequest.call(this, {
+							method: 'GET',
+							database,
+							path: '/docs',
+							qs: { id: documentId },
 						});
 						// RavenDB wraps the document as { Results: [doc], Includes: {} }
 						responseData = unwrapResults(responseData)?.[0] ?? responseData;
@@ -226,23 +243,29 @@ export class RavenDb implements INodeType {
 							'Document Data',
 							i,
 						);
-						responseData = await ravenDbApiRequest.call(
-							this,
-							'PUT',
+						responseData = await ravenDbRequest.call(this, {
+							method: 'PUT',
 							database,
-							'/docs',
-							documentData,
-							{ id: documentId },
-						);
+							path: '/docs',
+							qs: { id: documentId },
+							body: documentData,
+						});
 					} else if (operation === 'delete') {
-						responseData = await ravenDbApiRequest.call(this, 'DELETE', database, '/docs', undefined, {
-							id: documentId,
+						responseData = await ravenDbRequest.call(this, {
+							method: 'DELETE',
+							database,
+							path: '/docs',
+							qs: { id: documentId },
 						});
 						responseData = responseData ?? { success: true, id: documentId };
 					} else {
-						throw new NodeOperationError(this.getNode(), `Unknown operation "${operation}" for resource "document"`, {
-							itemIndex: i,
-						});
+						throw new NodeOperationError(
+							this.getNode(),
+							`Unknown operation "${operation}" for resource "document"`,
+							{
+								itemIndex: i,
+							},
+						);
 					}
 				} else if (resource === 'query') {
 					const query = this.getNodeParameter('query', i) as string;
@@ -253,14 +276,18 @@ export class RavenDb implements INodeType {
 						i,
 					);
 
-					responseData = await ravenDbApiRequest.call(this, 'POST', database, '/queries', {
-						Query: query,
-						QueryParameters: queryParameters,
+					responseData = await ravenDbRequest.call(this, {
+						method: 'POST',
+						database,
+						path: '/queries',
+						body: { Query: query, QueryParameters: queryParameters },
 					});
 					// RavenDB returns { Results: [...], TotalResults, ... }: emit one item per result
 					responseData = unwrapResults(responseData) ?? responseData;
 				} else {
-					throw new NodeOperationError(this.getNode(), `Unknown resource "${resource}"`, { itemIndex: i });
+					throw new NodeOperationError(this.getNode(), `Unknown resource "${resource}"`, {
+						itemIndex: i,
+					});
 				}
 
 				if (Array.isArray(responseData)) {
@@ -283,6 +310,9 @@ export class RavenDb implements INodeType {
 					throw new NodeOperationError(this.getNode(), error, { itemIndex: i });
 				}
 
+				if (error instanceof NodeApiError) {
+					error.context.itemIndex = i;
+				}
 				throw new NodeApiError(this.getNode(), error as JsonObject, { itemIndex: i });
 			}
 		}
