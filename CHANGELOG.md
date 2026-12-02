@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Tests: unit tests (Vitest), contract tests for every RavenDB REST endpoint the node uses or will use, and end-to-end tests that run the packaged node in n8n against a secured RavenDB in Docker. CI runs them against n8n 2.19.0 and the latest n8n.
+- Verified in full n8n instances: mTLS works on n8n 2.19.0 and 3.4.2 and fails on 2.18.0. README requirements now say n8n 2.19 or later.
 - Repository transferred to the RavenDB organization; status banner and URLs updated; license holder RavenDB.
 - Document/Query responses are unwrapped (one item per RavenDB result).
 - JSON-string parameters are parsed; Database Name and Document ID are validated.
