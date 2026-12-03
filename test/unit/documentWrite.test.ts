@@ -98,17 +98,29 @@ describe('document create', () => {
 		]);
 	});
 
-	it('asks for an ID or a collection when it has neither', async () => {
-		const { error, requests } = await executeFailure({
-			parameters: documentItem('create', { documentData: {} }),
-		});
+	it.each([
+		['Create without an ID', 'create', {}],
+		['Create with an ID', 'create', { documentId: 'orders/1-A' }],
+		['Create or Update', 'upsert', { documentId: 'orders/1-A' }],
+	])(
+		'refuses %s for a document with no collection, which would land in @empty',
+		async (_label, operation, parameters) => {
+			const { error, requests } = await executeFailure({
+				parameters: documentItem(operation, {
+					...parameters,
+					collection: resourceLocator(' '),
+					documentData: { Total: 1, '@metadata': { '@flags': 'HasRevisions' } },
+				}),
+			});
 
-		expect(error).toBeInstanceOf(NodeOperationError);
-		expect(error).toMatchObject({
-			message: 'Set a Document ID or a Collection, so RavenDB can generate an ID',
-		});
-		expect(requests).toHaveLength(0);
-	});
+			expect(error).toBeInstanceOf(NodeOperationError);
+			expect(error).toMatchObject({
+				message: 'Set a Collection, or "@collection" under "@metadata" in the document data',
+				context: { itemIndex: 0 },
+			});
+			expect(requests).toHaveLength(0);
+		},
+	);
 
 	it.each([
 		['invalid JSON', '{not json', '"Document Data" is not valid JSON'],
@@ -146,6 +158,7 @@ describe('document create or update', () => {
 		const { requests } = await execute({
 			parameters: documentItem('upsert', {
 				documentId: 'orders/1-A',
+				collection: resourceLocator('Orders'),
 				documentData: {},
 				options: { changeVector: ' A:7-abc ' },
 			}),
