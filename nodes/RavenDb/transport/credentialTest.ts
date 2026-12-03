@@ -26,7 +26,7 @@ export async function ravenDbApiTest(
 	credential: ICredentialsDecrypted,
 ): Promise<INodeCredentialTestResult> {
 	const credentials = (credential.data ?? {}) as unknown as RavenDbApiCredentials;
-	const urls = parseServerUrls(credentials.serverUrls);
+	const urls = parseServerUrls(credentials.serverUrl);
 	if (urls.length === 0) {
 		return { status: 'Error', message: 'Add at least one server URL' };
 	}
@@ -49,11 +49,11 @@ export async function ravenDbApiTest(
 
 			if (response.statusCode !== 200) {
 				problems.push(
-					`${url}: ${describe(explainHttpError(response.statusCode, response.body, credentials))}`,
+					`${url}: ${describe(explainHttpError(response.statusCode, response.body, credentials, 'credentialTest'))}`,
 				);
 			}
 		} catch (error) {
-			const explanation = explainConnectionError(errorCode(error), credentials);
+			const explanation = explainConnectionError(errorCode(error), credentials, 'credentialTest');
 			problems.push(`${url}: ${explanation ? describe(explanation) : (error as Error).message}`);
 		}
 	}

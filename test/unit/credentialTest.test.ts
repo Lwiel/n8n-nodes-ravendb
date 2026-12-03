@@ -39,7 +39,7 @@ describe('ravenDbApiTest', () => {
 	it('lists databases on every server URL with the client certificate attached', async () => {
 		const { run, requests } = credentialTest(
 			{
-				serverUrls: 'https://a:8080/\nhttps://b:8080',
+				serverUrl: 'https://a:8080/\nhttps://b:8080',
 				useMtls: true,
 				caCertificate: 'CA',
 				clientCertificate: 'CERT',
@@ -63,7 +63,7 @@ describe('ravenDbApiTest', () => {
 	});
 
 	it('sends no agentOptions when mTLS is off', async () => {
-		const { run, requests } = credentialTest({ serverUrls: 'http://a:8080' }, () => ok);
+		const { run, requests } = credentialTest({ serverUrl: 'http://a:8080' }, () => ok);
 
 		await run();
 
@@ -71,7 +71,7 @@ describe('ravenDbApiTest', () => {
 	});
 
 	it('fails when the server does not know the certificate', async () => {
-		const { run } = credentialTest({ serverUrls: 'https://a:8080', useMtls: true }, () => ({
+		const { run } = credentialTest({ serverUrl: 'https://a:8080', useMtls: true }, () => ({
 			statusCode: 403,
 			body: {
 				Type: 'InvalidAuth',
@@ -87,9 +87,39 @@ describe('ravenDbApiTest', () => {
 		});
 	});
 
+	it('blames a TLS-ending proxy, not n8n, when RavenDB did not receive the client certificate', async () => {
+		const { run } = credentialTest({ serverUrl: 'https://a:8080', useMtls: true }, () => ({
+			statusCode: 403,
+			body: {
+				Type: 'InvalidAuth',
+				Message:
+					'This server requires client certificate for authentication, but none was provided by the client.',
+			},
+		}));
+
+		const result = await run();
+
+		expect(result.message).toContain('proxy or load balancer');
+		expect(result.message).not.toContain('Upgrade n8n');
+	});
+
+	it('blames the CA certificate, not n8n, when the server certificate is not trusted', async () => {
+		const { run } = credentialTest(
+			{ serverUrl: 'https://a:8080', useMtls: true, caCertificate: 'CA' },
+			() => {
+				throw networkError('UNABLE_TO_VERIFY_LEAF_SIGNATURE');
+			},
+		);
+
+		const result = await run();
+
+		expect(result.message).toContain('does not verify the server certificate');
+		expect(result.message).not.toContain('Upgrade n8n');
+	});
+
 	it('reports each URL that failed', async () => {
 		const { run } = credentialTest(
-			{ serverUrls: 'https://a:8080\nhttps://b:8080\nhttps://c:8080' },
+			{ serverUrl: 'https://a:8080\nhttps://b:8080\nhttps://c:8080' },
 			({ uri }) => {
 				if (uri.startsWith('https://a')) throw networkError('ECONNREFUSED');
 				if (uri.startsWith('https://b')) throw new Error('socket hang up');
@@ -105,7 +135,7 @@ describe('ravenDbApiTest', () => {
 	});
 
 	it('asks for a server URL when there is none', async () => {
-		const { run, requests } = credentialTest({ serverUrls: '' }, () => ok);
+		const { run, requests } = credentialTest({ serverUrl: '' }, () => ok);
 
 		await expect(run()).resolves.toEqual({
 			status: 'Error',

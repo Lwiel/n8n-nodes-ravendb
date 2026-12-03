@@ -6,7 +6,7 @@ const environment = inject('ravendb');
 export const unreachableServerUrl = 'https://unreachable.invalid:8443';
 
 export const pemCredential: IDataObject = {
-	serverUrls: environment.internalUrl,
+	serverUrl: environment.internalUrl,
 	useMtls: true,
 	clientIdentityFormat: 'pem',
 	caCertificate: environment.ca,
@@ -22,7 +22,7 @@ export const passphraseCredential: IDataObject = {
 };
 
 export const pfxCredential: IDataObject = {
-	serverUrls: environment.internalUrl,
+	serverUrl: environment.internalUrl,
 	useMtls: true,
 	clientIdentityFormat: 'pfx',
 	caCertificate: environment.ca,
@@ -38,5 +38,5 @@ export const untrustedCredential: IDataObject = {
 
 export const failoverCredential: IDataObject = {
 	...pemCredential,
-	serverUrls: `${unreachableServerUrl}\n${environment.internalUrl}`,
+	serverUrl: `${unreachableServerUrl}\n${environment.internalUrl}`,
 };

@@ -15,7 +15,7 @@ export class RavenDbApi implements ICredentialType {
 	properties: INodeProperties[] = [
 		{
 			displayName: 'Server URLs',
-			name: 'serverUrls',
+			name: 'serverUrl',
 			type: 'string',
 			typeOptions: { rows: 3 },
 			default: 'http://localhost:8080',

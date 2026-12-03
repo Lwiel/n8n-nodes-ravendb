@@ -1,5 +1,5 @@
 export interface RavenDbApiCredentials {
-	serverUrls: string;
+	serverUrl: string;
 	useMtls: boolean;
 	clientIdentityFormat?: 'pem' | 'pfx';
 	caCertificate?: string;

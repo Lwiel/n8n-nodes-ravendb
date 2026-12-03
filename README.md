@@ -84,8 +84,9 @@ never as a file path or an environment variable reference. See the
 values out of a RavenDB cluster.
 
 With several server URLs, the node tries them in order. It moves to the next
-URL when a server refuses the connection, cannot be resolved, or answers
-`503`, and keeps using the URL that answered for the rest of the execution.
+URL when a server refuses the connection, cannot be resolved, times out,
+resets the connection, or answers `503`, and keeps using the URL that answered
+for the rest of the execution.
 
 The credential's **Test** button lists the databases on every server URL with
 the client certificate attached, so a wrong, unknown or missing certificate

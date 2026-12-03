@@ -10,7 +10,12 @@ export interface RavenDbErrorBody {
 	Message?: string;
 }
 
+export type RequestPath = 'node' | 'credentialTest';
+
 const upgradeN8n = 'Upgrade n8n to 2.19 or later.';
+
+const proxyDropsCertificate =
+	'a proxy or load balancer that ends TLS in front of RavenDB dropped it: use a server URL that reaches RavenDB directly.';
 
 export const connectionErrorCodes = new Set([
 	'ECONNREFUSED',
@@ -18,6 +23,10 @@ export const connectionErrorCodes = new Set([
 	'EAI_AGAIN',
 	'EHOSTUNREACH',
 	'ENETUNREACH',
+	'ETIMEDOUT',
+	'ESOCKETTIMEDOUT',
+	'ECONNRESET',
+	'ECONNABORTED',
 ]);
 
 const untrustedServerCertificateCodes = new Set([
@@ -43,6 +52,7 @@ export function explainHttpError(
 	statusCode: number,
 	body: unknown,
 	credentials: RavenDbApiCredentials,
+	requestPath: RequestPath,
 ): ErrorExplanation {
 	const error = ravenDbErrorBody(body);
 	const ravenDbMessage = error.Message ?? '';
@@ -51,7 +61,10 @@ export function explainHttpError(
 		return credentials.useMtls
 			? {
 					message: 'RavenDB did not receive the client certificate',
-					description: `The credential has a client certificate, but n8n did not send it. n8n versions older than 2.19 drop it. ${upgradeN8n}`,
+					description:
+						requestPath === 'node'
+							? `The credential has a client certificate, but it did not reach RavenDB. If n8n is older than 2.19, it does not send it: ${upgradeN8n} Otherwise ${proxyDropsCertificate}`
+							: `The credential has a client certificate, but it did not reach RavenDB. Most likely ${proxyDropsCertificate}`,
 				}
 			: {
 					message: 'RavenDB requires a client certificate',
@@ -81,6 +94,7 @@ export function explainHttpError(
 export function explainConnectionError(
 	code: string | undefined,
 	credentials: RavenDbApiCredentials,
+	requestPath: RequestPath,
 ): ErrorExplanation | undefined {
 	if (code === undefined) return undefined;
 
@@ -88,7 +102,11 @@ export function explainConnectionError(
 		return credentials.useMtls && credentials.caCertificate
 			? {
 					message: 'The RavenDB server certificate could not be verified',
-					description: `The credential has a CA certificate, but n8n did not use it. n8n versions older than 2.19 drop it together with the client certificate. ${upgradeN8n}`,
+					description:
+						'The CA certificate in the credential does not verify the server certificate. Use the CA certificate that signed the RavenDB server certificate.' +
+						(requestPath === 'node'
+							? ` If n8n is older than 2.19, it ignores the CA certificate: ${upgradeN8n}`
+							: ''),
 				}
 			: {
 					message: 'The RavenDB server certificate could not be verified',

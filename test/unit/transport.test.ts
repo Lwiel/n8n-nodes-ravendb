@@ -51,14 +51,14 @@ describe('parseServerUrls', () => {
 describe('buildAgentOptions', () => {
 	it('returns nothing when mTLS is off', () => {
 		expect(
-			buildAgentOptions({ serverUrls: '', useMtls: false, clientCertificate: 'CERT' }),
+			buildAgentOptions({ serverUrl: '', useMtls: false, clientCertificate: 'CERT' }),
 		).toBeUndefined();
 	});
 
 	it('uses the PEM certificate and key by default', () => {
 		expect(
 			buildAgentOptions({
-				serverUrls: '',
+				serverUrl: '',
 				useMtls: true,
 				caCertificate: 'CA',
 				clientCertificate: 'CERT',
@@ -70,7 +70,7 @@ describe('buildAgentOptions', () => {
 
 	it('decodes a Base64 PFX, ignoring line breaks', () => {
 		const options = buildAgentOptions({
-			serverUrls: '',
+			serverUrl: '',
 			useMtls: true,
 			clientIdentityFormat: 'pfx',
 			pfxCertificate: 'AAEC\nAwQF',
@@ -98,30 +98,36 @@ describe('ravenDbRequest', () => {
 	});
 
 	it('rejects a credential without server URLs', async () => {
-		const { request } = transport({ credentials: { serverUrls: ' ' } });
+		const { request } = transport({ credentials: { serverUrl: ' ' } });
 
 		await expect(request()).rejects.toBeInstanceOf(NodeOperationError);
 	});
 
 	describe('failover', () => {
-		const serverUrls = 'https://a:8080\nhttps://b:8080\nhttps://c:8080';
+		const serverUrl = 'https://a:8080\nhttps://b:8080\nhttps://c:8080';
 
-		it('moves to the next URL when a server refuses the connection', async () => {
-			const { request, requests } = transport({
-				credentials: { serverUrls },
-				respond: ({ baseURL }) => {
-					if (baseURL === 'https://a:8080') throw networkError('ECONNREFUSED');
-					return { Results: [] };
-				},
-			});
+		it.each(['ECONNREFUSED', 'ENOTFOUND', 'ETIMEDOUT', 'ECONNRESET', 'ECONNABORTED'])(
+			'moves to the next URL when the first one fails with %s',
+			async (code) => {
+				const { request, requests } = transport({
+					credentials: { serverUrl },
+					respond: ({ baseURL }) => {
+						if (baseURL === 'https://a:8080') throw networkError(code);
+						return { Results: [] };
+					},
+				});
 
-			await expect(request()).resolves.toEqual({ Results: [] });
-			expect(requests.map((r) => r.options.baseURL)).toEqual(['https://a:8080', 'https://b:8080']);
-		});
+				await expect(request()).resolves.toEqual({ Results: [] });
+				expect(requests.map((r) => r.options.baseURL)).toEqual([
+					'https://a:8080',
+					'https://b:8080',
+				]);
+			},
+		);
 
 		it('recognizes the connection error code on an n8n NodeApiError', async () => {
 			const { request, requests } = transport({
-				credentials: { serverUrls },
+				credentials: { serverUrl },
 				respond: ({ baseURL }) => {
 					if (baseURL === 'https://a:8080') {
 						throw Object.assign(new Error('The service refused the connection'), {
@@ -139,7 +145,7 @@ describe('ravenDbRequest', () => {
 
 		it('moves to the next URL when a server answers 503', async () => {
 			const { request, requests } = transport({
-				credentials: { serverUrls },
+				credentials: { serverUrl },
 				respond: ({ baseURL }) => (baseURL === 'https://a:8080' ? httpResponse(503) : {}),
 			});
 
@@ -150,7 +156,7 @@ describe('ravenDbRequest', () => {
 
 		it('starts later requests at the URL that last answered', async () => {
 			const { request, requests } = transport({
-				credentials: { serverUrls },
+				credentials: { serverUrl },
 				respond: ({ baseURL }) => {
 					if (baseURL !== 'https://c:8080') throw networkError('ECONNREFUSED');
 					return {};
@@ -170,7 +176,7 @@ describe('ravenDbRequest', () => {
 
 		it('lists every URL it tried when none can be reached', async () => {
 			const { request } = transport({
-				credentials: { serverUrls: 'https://a:8080\nhttps://b:8080' },
+				credentials: { serverUrl: 'https://a:8080\nhttps://b:8080' },
 				respond: ({ baseURL }) => {
 					if (baseURL === 'https://a:8080') throw networkError('ECONNREFUSED');
 					return httpResponse(503, { Message: 'Database is loading\nmore detail' });
@@ -189,7 +195,7 @@ describe('ravenDbRequest', () => {
 
 		it('does not fail over on an HTTP error', async () => {
 			const { request, requests } = transport({
-				credentials: { serverUrls },
+				credentials: { serverUrl },
 				respond: () => httpResponse(404),
 			});
 
@@ -201,7 +207,7 @@ describe('ravenDbRequest', () => {
 
 		it('does not fail over on a TLS verification error', async () => {
 			const { request, requests } = transport({
-				credentials: { serverUrls },
+				credentials: { serverUrl },
 				respond: () => {
 					throw networkError('UNABLE_TO_VERIFY_LEAF_SIGNATURE');
 				},
@@ -214,7 +220,7 @@ describe('ravenDbRequest', () => {
 	});
 
 	describe('error explanations', () => {
-		it('blames an old n8n when the credential has a client certificate RavenDB did not receive', async () => {
+		it('names an old n8n and a TLS-ending proxy when RavenDB did not receive the client certificate', async () => {
 			const { request } = transport({
 				credentials: { useMtls: true, clientCertificate: 'CERT', clientPrivateKey: 'KEY' },
 				respond: () => httpResponse(403, missingCertificate),
@@ -223,7 +229,7 @@ describe('ravenDbRequest', () => {
 			expect(await failure(request())).toMatchObject({
 				httpCode: '403',
 				message: 'RavenDB did not receive the client certificate',
-				description: expect.stringContaining('Upgrade n8n to 2.19 or later'),
+				description: expect.stringMatching(/Upgrade n8n to 2\.19 or later.*proxy or load balancer/),
 			});
 		});
 
@@ -252,7 +258,7 @@ describe('ravenDbRequest', () => {
 			});
 		});
 
-		it('blames an old n8n when a CA certificate is set but the server certificate is not trusted', async () => {
+		it('names the CA certificate and an old n8n when the server certificate is not trusted', async () => {
 			const { request } = transport({
 				credentials: { useMtls: true, caCertificate: 'CA' },
 				respond: () => {
@@ -266,7 +272,9 @@ describe('ravenDbRequest', () => {
 			expect(await failure(request())).toMatchObject({
 				httpCode: 'UNABLE_TO_VERIFY_LEAF_SIGNATURE',
 				message: 'The RavenDB server certificate could not be verified',
-				description: expect.stringContaining('Upgrade n8n to 2.19 or later'),
+				description: expect.stringMatching(
+					/does not verify the server certificate.*Upgrade n8n to 2\.19 or later/,
+				),
 			});
 		});
 

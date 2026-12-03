@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-- Credential: **Server URLs** (one per line) replaces **Server URL**; the node fails over to the next URL when a server cannot be reached or answers 503.
+- Credential: **Server URL** is now **Server URLs** and takes one URL per line; credentials saved with a single URL keep it. The node fails over to the next URL when a server cannot be reached, times out, resets the connection or answers 503.
 - Credential: the client certificate can be given as a Base64 `.pfx` (**Certificate Format**); **Private Key Passphrase** is now **Passphrase** and also unlocks the `.pfx`.
 - Credential test now lists databases with the client certificate attached, so a wrong, unknown or missing certificate fails the test. It replaces the unauthenticated `/build/version` check, which secured servers answer with 403.
 - Errors explain RavenDB's certificate failures and tell users of n8n older than 2.19 to upgrade, instead of a bare 403 or TLS error. RavenDB error messages and exception types are kept.

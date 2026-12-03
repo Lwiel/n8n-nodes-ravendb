@@ -55,7 +55,7 @@ export async function ravenDbRequest(
 	request: RavenDbRequest,
 ): Promise<RavenDbResponseBody> {
 	const credentials = (await this.getCredentials('ravenDbApi')) as unknown as RavenDbApiCredentials;
-	const urls = urlsInTryOrder(parseServerUrls(credentials.serverUrls), lastReachableUrl.get(this));
+	const urls = urlsInTryOrder(parseServerUrls(credentials.serverUrl), lastReachableUrl.get(this));
 	if (urls.length === 0) {
 		throw new NodeOperationError(this.getNode(), 'The RavenDB credential has no server URL');
 	}
@@ -89,7 +89,7 @@ export async function ravenDbRequest(
 				unreachable.push(`${baseURL} (${code})`);
 				continue;
 			}
-			const explanation = explainConnectionError(code, credentials);
+			const explanation = explainConnectionError(code, credentials, 'node');
 			if (explanation === undefined) {
 				throw new NodeApiError(this.getNode(), error as JsonObject);
 			}
@@ -111,7 +111,7 @@ export async function ravenDbRequest(
 		if (response.statusCode >= 400) {
 			throw new NodeApiError(this.getNode(), { ...ravenDbErrorBody(response.body) } as JsonObject, {
 				httpCode: String(response.statusCode),
-				...explainHttpError(response.statusCode, response.body, credentials),
+				...explainHttpError(response.statusCode, response.body, credentials, 'node'),
 			});
 		}
 

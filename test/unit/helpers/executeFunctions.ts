@@ -68,7 +68,7 @@ export function createExecuteFunctions(options: ExecuteFunctionsOptions) {
 		getNode: () => testNode,
 		continueOnFail: () => options.continueOnFail ?? false,
 		getCredentials: async () => ({
-			serverUrls: 'http://localhost:8080',
+			serverUrl: 'http://localhost:8080',
 			useMtls: false,
 			...options.credentials,
 		}),

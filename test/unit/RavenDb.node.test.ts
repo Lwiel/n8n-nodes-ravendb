@@ -31,7 +31,7 @@ describe('RavenDB node', () => {
 					database: 'Northwind',
 					documentId: 'orders/1-A',
 				},
-				credentials: { serverUrls: 'https://a.ravendb.example:8080//' },
+				credentials: { serverUrl: 'https://a.ravendb.example:8080//' },
 				respond: () => ({ Results: [order], Includes: {} }),
 			});
 

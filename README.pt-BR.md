@@ -87,8 +87,9 @@ como caminho de arquivo ou referência a variável de ambiente. Veja a seção
 extrair esses valores de um cluster RavenDB.
 
 Com várias URLs de servidor, o node as tenta em ordem. Ele passa para a
-próxima URL quando um servidor recusa a conexão, não pode ser resolvido ou
-responde `503`, e continua usando a URL que respondeu pelo resto da execução.
+próxima URL quando um servidor recusa a conexão, não pode ser resolvido,
+esgota o tempo limite, reinicia a conexão ou responde `503`, e continua usando
+a URL que respondeu pelo resto da execução.
 
 O botão **Test** da credencial lista os bancos em cada URL de servidor com o
 certificado de cliente anexado, então um certificado errado, desconhecido ou
