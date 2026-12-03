@@ -55,8 +55,13 @@ The **RavenDB** node exposes two resources:
 
 Pick the **Database** from a list or type its name, so a single credential
 (one RavenDB server or cluster) can work with any number of databases in the
-same workflow. **Create** and **Create or Update** also let you pick the
-**Collection**, which is written to the document's `@metadata`.
+same workflow.
+
+**Create** and **Create or Update** need a **Collection**: pick it, or set
+`@collection` under `@metadata` in the document data. The picked one wins and
+is written to the document's `@metadata`. Without a collection, RavenDB would
+put the document in `@empty`, where queries on a collection never find it, so
+the node refuses it.
 
 ### Many items, few requests
 

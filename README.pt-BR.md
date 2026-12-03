@@ -57,8 +57,13 @@ O node **RavenDB** expõe dois recursos:
 
 Escolha o **Database** numa lista ou digite o nome, então uma única credencial
 (um servidor ou cluster RavenDB) pode trabalhar com qualquer quantidade de
-bancos no mesmo workflow. **Create** e **Create or Update** também permitem
-escolher a **Collection**, gravada no `@metadata` do documento.
+bancos no mesmo workflow.
+
+**Create** e **Create or Update** precisam de uma **Collection**: escolha-a, ou
+defina `@collection` em `@metadata` nos dados do documento. A escolhida
+prevalece e é gravada no `@metadata` do documento. Sem collection, o RavenDB
+colocaria o documento em `@empty`, onde consultas numa collection nunca o
+encontram, então o node o recusa.
 
 ### Muitos itens, poucas requisições
 

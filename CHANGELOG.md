@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **Create** and **Create or Update** require a collection, from the picker or `@metadata.@collection`, instead of storing the document in `@empty` where collection queries never find it.
 - Document operations: **Create** (fails if the ID exists; empty ID lets RavenDB generate one from the collection), **Create or Update**, **Patch** (JavaScript patch script with parameters and an optional script for a missing document) and **Delete**. The old **Create or Update** (`put`) operation value is now `upsert`.
 - Writes take an optional **Change Vector** for optimistic concurrency and output `id`, `changeVector` and the operation's status.
 - Many input items are sent as one `bulk_docs` request per database (up to **Batch Size**, default 1000; each batch is a transaction), and **Get** loads up to 100 IDs per request.
