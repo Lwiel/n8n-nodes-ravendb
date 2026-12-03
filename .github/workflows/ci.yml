@@ -30,5 +30,57 @@ jobs:
       - name: Run lint
         run: 'npm run lint'
 
+      - name: Typecheck tests
+        run: 'npm run typecheck'
+
       - name: Run build
         run: 'npm run build'
+
+      - name: Run unit tests
+        run: 'npm test'
+
+  integration:
+    name: integration (n8n ${{ matrix.n8n }})
+    needs: build
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        # 2.19.0 is the oldest n8n that passes agentOptions (the client certificate) to the TLS connection.
+        n8n: ['2.19.0', 'latest']
+
+    env:
+      N8N_VERSION: ${{ matrix.n8n }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 'lts/*'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: 'npm ci'
+
+      - name: Run build
+        run: 'npm run build'
+
+      - name: Start secured RavenDB and n8n
+        run: 'npm run test:env:up'
+
+      - name: Run contract tests
+        run: 'npm run test:contract'
+
+      - name: Run end-to-end tests
+        run: 'npm run test:e2e'
+
+      - name: Show container logs
+        if: failure()
+        run: 'docker compose -f test/docker/docker-compose.yml --profile e2e logs'
+
+      - name: Stop containers
+        if: always()
+        run: 'npm run test:env:down'

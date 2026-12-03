@@ -132,21 +132,20 @@ requisição — sem biblioteca externa, sem acesso ao sistema de arquivos.
 
 ### O que foi verificado e a versão mínima da n8n
 
-Testado contra um servidor RavenDB 7.2.2 real (Docker) protegido por um
-certificado de servidor autoassinado, também registrado como certificado de
-cliente admin: o código `execute()` do node, rodando com o cliente HTTP da
-própria n8n (`@n8n/backend-network` 1.12.2 e 1.18.4), executou Get / Create or
-Update / Delete / Query via mTLS; chave privada criptografada com o campo
-**Private Key Passphrase** funcionou; e o mesmo servidor respondeu `403` quando
-nenhum certificado de cliente foi enviado. Isto **não** foi executado dentro de
-uma instância n8n completa (sem workflow nem credential store).
+A suíte de testes (veja [Rodando os testes](#rodando-os-testes)) executa o node
+empacotado dentro de instâncias reais da n8n, contra um servidor RavenDB 7.2
+protegido por uma CA privada, um certificado de servidor e um certificado de
+cliente separado. Na **n8n 2.19.0** e na **3.4.2**, Get / Create or Update /
+Delete / Query funcionam via mTLS, uma chave privada criptografada funciona com o
+campo **Private Key Passphrase**, e um certificado que o servidor não conhece
+falha com a mensagem `403` do RavenDB.
 
-Pelo código-fonte da n8n, `agentOptions` só é respeitado por
-`httpRequestWithAuthentication` no **n8n-core 2.19.0 ou superior**; no n8n-core
-1.122.51, 2.0.0, 2.16.1, 2.17.0 e 2.18.0 as opções são convertidas para axios
-sem `agentOptions`, e o certificado de cliente **não** seria enviado. Use n8n
-2.19 ou superior para mTLS (assumindo que a versão do app n8n acompanha a do
-pacote n8n-core, o que não foi checado).
+Na **n8n 2.18.0** os mesmos workflows falham. Versões da n8n anteriores à 2.19
+descartam `agentOptions`, então nem o certificado de cliente nem o certificado
+da CA chegam à conexão TLS. Com uma CA privada, a requisição falha com
+`UNABLE_TO_VERIFY_LEAF_SIGNATURE`; caso contrário, o RavenDB responde `403`
+porque nenhum certificado de cliente foi enviado. Use n8n 2.19 ou superior para
+mTLS.
 
 ### Por que texto PEM, nunca um caminho de arquivo
 
@@ -203,7 +202,8 @@ correspondente.
 
 ## Requisitos
 
-- n8n `1.x` (community nodes API version 1)
+- n8n 2.19 ou superior (community nodes API version 1). Versões anteriores
+  descartam o certificado de cliente, e o mTLS falha.
 - Um servidor ou cluster RavenDB acessível - veja o
   [guia de containers/Docker do RavenDB](https://docs.ravendb.net/7.2/start/containers/general-guide)
   ou [docs.ravendb.net](https://docs.ravendb.net) para configuração local
@@ -215,6 +215,20 @@ Issues e pull requests são bem-vindos. Este node foi construído por
 como colaborador de par de programação. Por favor, mantenha as mudanças
 alinhadas com os dois recursos descritos acima (Document, Query), em vez de
 expandir o escopo sem discutir antes.
+
+### Rodando os testes
+
+- `npm test` roda os testes unitários.
+- `npm run test:env:up` gera certificados de teste descartáveis e sobe um
+  RavenDB protegido e uma n8n no Docker. `N8N_VERSION` escolhe a imagem da n8n
+  (padrão `latest`). Requer Docker, Bash e OpenSSL.
+- `npm run test:contract` verifica, contra esse RavenDB, os endpoints REST do
+  RavenDB dos quais o node depende.
+- `npm run test:e2e` compila o pacote, reinicia a n8n com ele e roda workflows
+  que usam o node.
+- `npm run test:env:down` remove os containers.
+
+O CI roda todos eles contra a n8n 2.19.0 e a n8n mais recente.
 
 ## Licença
 

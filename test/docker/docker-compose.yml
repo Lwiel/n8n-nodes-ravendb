@@ -1,0 +1,41 @@
+name: n8n-nodes-ravendb-test
+
+services:
+  ravendb:
+    image: ravendb/ravendb:${RAVENDB_IMAGE_TAG:-7.2-ubuntu-latest}
+    environment:
+      RAVEN_Setup_Mode: None
+      RAVEN_License_Eula_Accepted: 'true'
+      RAVEN_ServerUrl: https://0.0.0.0:8443
+      RAVEN_PublicServerUrl: https://localhost:8443
+      RAVEN_ServerUrl_Tcp: tcp://0.0.0.0:38888
+      RAVEN_PublicServerUrl_Tcp: tcp://localhost:38888
+      RAVEN_Security_Certificate_Path: /certs/server.pfx
+      RAVEN_Security_WellKnownCertificates_Admin: ${CLIENT_THUMBPRINT:?run test/docker/up.sh}
+    volumes:
+      - ./certs:/certs:ro
+    ports:
+      - '8443:8443'
+
+  n8n:
+    profiles: [e2e]
+    image: n8nio/n8n:${N8N_VERSION:-latest}
+    environment:
+      N8N_ENCRYPTION_KEY: n8n-nodes-ravendb-e2e-only
+      N8N_DIAGNOSTICS_ENABLED: 'false'
+      N8N_UNVERIFIED_PACKAGES_ENABLED: 'true'
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >-
+        mkdir -p /home/node/.n8n/nodes/node_modules/n8n-nodes-ravendb &&
+        cp -r /package/. /home/node/.n8n/nodes/node_modules/n8n-nodes-ravendb/ &&
+        exec tini -- /docker-entrypoint.sh
+    volumes:
+      - ../../package.json:/package/package.json:ro
+      - ../../dist:/package/dist:ro
+      - ../e2e/.work:/work
+    ports:
+      - '5678:5678'
+    depends_on:
+      - ravendb
