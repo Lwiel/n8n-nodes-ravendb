@@ -68,7 +68,7 @@ export const documentFields: INodeProperties[] = [
 	},
 	collectionField(
 		['create', 'upsert'],
-		'Collection to store the document in. Leave empty to keep the "@collection" set under "@metadata" in the document data.',
+		'Collection to store the document in. Required unless the document data sets "@collection" under "@metadata"; a document without a collection is never found by queries on a collection.',
 	),
 	{
 		displayName: 'Document Data',

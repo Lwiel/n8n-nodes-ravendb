@@ -3,25 +3,44 @@ import { NodeOperationError } from 'n8n-workflow';
 
 import { parseJsonObject } from '../../utils';
 
-export function documentWithCollection(this: IExecuteFunctions, itemIndex: number): IDataObject {
+export interface DocumentToStore {
+	document: IDataObject;
+	collection: string;
+}
+
+function metadataCollection(document: IDataObject): string {
+	const collection = (document['@metadata'] as IDataObject | undefined)?.['@collection'];
+	return typeof collection === 'string' ? collection.trim() : '';
+}
+
+export function documentToStore(this: IExecuteFunctions, itemIndex: number): DocumentToStore {
 	const document = parseJsonObject(
 		this.getNode(),
 		this.getNodeParameter('documentData', itemIndex),
 		'Document Data',
 		itemIndex,
 	);
-	const collection = String(
+	const chosen = String(
 		this.getNodeParameter('collection', itemIndex, '', { extractValue: true }) ?? '',
 	).trim();
-	if (!collection) return document;
+	const collection = chosen || metadataCollection(document);
+	if (!collection) {
+		throw new NodeOperationError(
+			this.getNode(),
+			'Set a Collection, or "@collection" under "@metadata" in the document data',
+			{
+				itemIndex,
+				description:
+					'A document without a collection lands in @empty, where queries on a collection never find it.',
+			},
+		);
+	}
 
 	const metadata = (document['@metadata'] ?? {}) as IDataObject;
-	return { ...document, '@metadata': { ...metadata, '@collection': collection } };
-}
-
-export function collectionOf(document: IDataObject): string | undefined {
-	const collection = (document['@metadata'] as IDataObject | undefined)?.['@collection'];
-	return typeof collection === 'string' && collection.trim() ? collection.trim() : undefined;
+	return {
+		document: { ...document, '@metadata': { ...metadata, '@collection': collection } },
+		collection,
+	};
 }
 
 export function storedOutput(result: IDataObject): IDataObject {
@@ -31,20 +50,4 @@ export function storedOutput(result: IDataObject): IDataObject {
 		collection: result['@collection'],
 		lastModified: result['@last-modified'],
 	};
-}
-
-export function generatedIdPrefix(
-	this: IExecuteFunctions,
-	document: IDataObject,
-	itemIndex: number,
-): string {
-	const collection = collectionOf(document);
-	if (!collection) {
-		throw new NodeOperationError(
-			this.getNode(),
-			'Set a Document ID or a Collection, so RavenDB can generate an ID',
-			{ itemIndex },
-		);
-	}
-	return `${collection.toLowerCase()}/`;
 }
