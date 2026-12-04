@@ -70,24 +70,34 @@ HTTP embutido da n8n (`this.helpers.httpRequestWithAuthentication`).
 
 Crie uma credencial **RavenDB API** com:
 
-| Campo                            | Obrigatório                  | Descrição                                                        |
-| --------------------------------- | ------------------------------ | -------------------------------------------------------------------- |
-| Server URL                       | Sim                           | URL base do servidor ou node do cluster RavenDB, ex.: `https://a.ravendb.cluster:8080` |
-| Authenticate With Mutual TLS     | Não (desligado por padrão)    | Ative para uma instância RavenDB protegida por certificado de cliente (mTLS) |
-| CA Certificate                   | Só se o campo acima estiver ativo | Certificado CA em PEM, se o servidor não for assinado por uma CA pública |
-| Client Certificate               | Só se o campo acima estiver ativo | Certificado de cliente X.509 em PEM, emitido pelo cluster RavenDB |
-| Client Private Key               | Só se o campo acima estiver ativo | Chave privada em PEM, correspondente ao certificado de cliente  |
-| Private Key Passphrase           | Não                           | Senha da chave privada, se ela estiver criptografada             |
+| Campo                            | Obrigatório                | Descrição |
+| -------------------------------- | -------------------------- | --------- |
+| Server URLs                      | Sim                        | Uma URL de servidor RavenDB por linha, ex.: `https://a.ravendb.cluster:8080` |
+| Authenticate With Mutual TLS     | Não (desligado por padrão) | Ative para uma instância RavenDB protegida por certificado de cliente (mTLS) |
+| Certificate Format               | Se o mTLS estiver ativo    | **PEM** (certificado e chave como texto) ou **PFX (Base64)** (o arquivo `.pfx` que o RavenDB emite) |
+| CA Certificate                   | Não                        | Certificado CA em PEM, se o servidor não for assinado por uma CA pública |
+| Client Certificate               | Formato PEM                | Certificado de cliente X.509 em PEM, emitido pelo cluster RavenDB |
+| Client Private Key               | Formato PEM                | Chave privada em PEM, correspondente ao certificado de cliente |
+| Client Certificate (PFX, Base64) | Formato PFX                | O arquivo `.pfx` do cliente, codificado em Base64 |
+| Passphrase                       | Não                        | Senha da chave privada ou do arquivo `.pfx`, se houver |
 
-Os quatro campos de certificado/chave são colados como **texto PEM direto na
-credencial** — nunca como caminho de arquivo ou referência a variável de
-ambiente. Veja a seção **Avançado: configuração de mTLS**
-abaixo para entender o porquê, e como extrair esses valores de um cluster
-RavenDB.
+Certificados e chaves são colados **direto na credencial** como texto — nunca
+como caminho de arquivo ou referência a variável de ambiente. Veja a seção
+**Avançado: configuração de mTLS** abaixo para entender o porquê, e como
+extrair esses valores de um cluster RavenDB.
+
+Com várias URLs de servidor, o node as tenta em ordem. Ele passa para a
+próxima URL quando um servidor recusa a conexão, não pode ser resolvido,
+esgota o tempo limite, reinicia a conexão ou responde `503`, e continua usando
+a URL que respondeu pelo resto da execução.
+
+O botão **Test** da credencial lista os bancos em cada URL de servidor com o
+certificado de cliente anexado, então um certificado errado, desconhecido ou
+ausente faz o teste falhar com uma explicação para cada URL.
 
 ## Início rápido
 
-1. Adicione uma credencial **RavenDB API** com a URL do seu servidor.
+1. Adicione uma credencial **RavenDB API** com a URL ou as URLs do seu servidor.
 2. Adicione um node **RavenDB**, escolha **Document → Get**, preencha
    **Database Name** e **Document ID**.
 3. Execute o node — o JSON do documento volta como saída do item.
@@ -135,17 +145,23 @@ requisição — sem biblioteca externa, sem acesso ao sistema de arquivos.
 A suíte de testes (veja [Rodando os testes](#rodando-os-testes)) executa o node
 empacotado dentro de instâncias reais da n8n, contra um servidor RavenDB 7.2
 protegido por uma CA privada, um certificado de servidor e um certificado de
-cliente separado. Na **n8n 2.19.0** e na **3.4.2**, Get / Create or Update /
-Delete / Query funcionam via mTLS, uma chave privada criptografada funciona com o
-campo **Private Key Passphrase**, e um certificado que o servidor não conhece
-falha com a mensagem `403` do RavenDB.
+cliente separado. Na **n8n 2.19.0** e na **3.4.2**:
 
-Na **n8n 2.18.0** os mesmos workflows falham. Versões da n8n anteriores à 2.19
-descartam `agentOptions`, então nem o certificado de cliente nem o certificado
-da CA chegam à conexão TLS. Com uma CA privada, a requisição falha com
-`UNABLE_TO_VERIFY_LEAF_SIGNATURE`; caso contrário, o RavenDB responde `403`
-porque nenhum certificado de cliente foi enviado. Use n8n 2.19 ou superior para
-mTLS.
+- Get / Create or Update / Delete / Query funcionam via mTLS, com uma chave
+  PEM, uma chave PEM protegida por senha ou um `.pfx` em Base64 com senha.
+- Com a primeira URL de servidor inacessível, o node usa a segunda.
+- O botão **Test** da credencial passa para um certificado confiável e falha,
+  com uma explicação, para um certificado desconhecido, um certificado da CA
+  ausente ou uma URL inacessível.
+- Um certificado que o servidor não conhece falha com "RavenDB does not
+  recognize the client certificate".
+
+Na **n8n 2.18.0** os workflows falham. Versões da n8n anteriores à 2.19
+descartam `agentOptions` quando um node envia uma requisição, então nem o
+certificado de cliente nem o certificado da CA chegam à conexão TLS. O node
+informa isso como "Upgrade n8n to 2.19 or later". O botão **Test** da credencial
+ainda passa na 2.18.0, porque a n8n envia testes de credencial por outro caminho
+de requisição que mantém `agentOptions`. Use n8n 2.19 ou superior para mTLS.
 
 ### Por que texto PEM, nunca um caminho de arquivo
 
@@ -156,18 +172,31 @@ credencial precisa ser autocontida no que o usuário cola na interface da n8n.
 (`-----BEGIN CERTIFICATE-----…`), nunca um caminho como
 `/etc/ravendb/certs/client.pem`.
 
-### Obtendo o certificado de cliente do seu RavenDB como texto PEM
+### Levando o certificado de cliente do seu RavenDB para a credencial
 
 Se o seu cluster RavenDB emitiu um pacote de certificado de cliente
-`.pfx`/`.p12` (a saída padrão do assistente de configuração do RavenDB),
-extraia as partes PEM com o OpenSSL:
+`.pfx`/`.p12` (a saída padrão do assistente de configuração do RavenDB), cole-o
+em Base64 ou extraia as partes PEM.
+
+**PFX (Base64):** defina **Certificate Format** como **PFX (Base64)** e cole a
+saída de um destes comandos, mais a senha do `.pfx` em **Passphrase**:
+
+```bash
+base64 -w0 client.pfx
+```
+
+```powershell
+[Convert]::ToBase64String([IO.File]::ReadAllBytes('client.pfx'))
+```
+
+**PEM:** extraia as partes com o OpenSSL:
 
 ```bash
 # Certificado de cliente
 openssl pkcs12 -in client.pfx -clcerts -nokeys -out client-cert.pem
 
 # Chave privada (adicione -nodes para não proteger a chave extraída com senha,
-# ou omita e use a senha que você definiu no campo "Private Key Passphrase")
+# ou omita e use a senha que você definiu no campo "Passphrase")
 openssl pkcs12 -in client.pfx -nocerts -out client-key.pem
 
 # Certificado da CA, se o seu cluster usa uma CA privada
@@ -182,18 +211,19 @@ correspondente.
 <details>
 <summary>Solução de problemas</summary>
 
-- **O botão de teste de "Authenticate With Mutual TLS" não valida meu certificado.**
-  O testador de credenciais embutido da n8n dispara uma requisição HTTP
-  genérica e provavelmente não anexa o `agentOptions` customizado deste node (não verificado em uma n8n em execução) — então o teste
-  só consegue confirmar que a **Server URL** está acessível, não que seu
-  certificado é válido. Execute uma operação real do node para validar o
-  handshake mTLS completo.
+- **"Upgrade n8n to 2.19 or later".** Versões da n8n anteriores à 2.19
+  descartam os certificados de cliente e da CA quando um node envia uma
+  requisição, então o RavenDB nunca os recebe. Nessas versões o botão **Test**
+  da credencial ainda pode passar, porque usa outro caminho de requisição que
+  os mantém.
 - **Erro 404 em Get/Delete.** O documento ou o banco não
   existe - confira **Database Name** e **Document ID**.
-- **Erro 403 em um cluster protegido por mTLS.**
-  O certificado de cliente fornecido não está autorizado para aquele banco ou
-  operação na configuração de segurança do próprio RavenDB - confira as
-  permissões do certificado no RavenDB Studio (`Manage Server → Certificates`).
+- **"RavenDB does not recognize the client certificate".** O certificado não
+  foi emitido por este cluster nem está registrado nele. Registre-o no RavenDB
+  Studio (`Manage Server → Certificates`) ou use um emitido pelo cluster.
+- **Erro 403 em um banco.** O certificado de cliente não está autorizado para
+  aquele banco ou operação - confira as permissões do certificado no RavenDB
+  Studio (`Manage Server → Certificates`).
 - **Erros de conexão contra um servidor sem segurança (`http://`).**
   "Authenticate With Mutual TLS" só se aplica a URLs `https://` - deixe
   desligado para uma instância de desenvolvimento HTTP simples.
@@ -228,7 +258,7 @@ expandir o escopo sem discutir antes.
   que usam o node.
 - `npm run test:env:down` remove os containers.
 
-O CI roda todos eles contra a n8n 2.19.0 e a n8n mais recente.
+O CI roda todos eles contra a n8n 2.18.0, a 2.19.0 e a n8n mais recente.
 
 ## Licença
 

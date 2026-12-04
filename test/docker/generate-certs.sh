@@ -4,7 +4,7 @@ export MSYS_NO_PATHCONV=1
 
 dir="$(cd "$(dirname "$0")" && pwd)/certs"
 
-if [ -f "$dir/client.thumbprint" ] && [ "${1:-}" != "--force" ]; then
+if [ -f "$dir/client.pfx" ] && [ "${1:-}" != "--force" ]; then
 	exit 0
 fi
 
@@ -34,6 +34,7 @@ openssl pkcs12 -export -out server.pfx -inkey server.key -in server.pem -certfil
 issue client "/CN=n8n-nodes-ravendb test client" \
 	"basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=clientAuth\n"
 openssl pkey -in client.key -aes256 -passout pass:test-passphrase -out client-encrypted.key
+openssl pkcs12 -export -out client.pfx -inkey client.key -in client.pem -passout pass:test-passphrase
 
 issue untrusted "/CN=n8n-nodes-ravendb untrusted client" \
 	"basicConstraints=CA:FALSE\nkeyUsage=critical,digitalSignature,keyEncipherment\nextendedKeyUsage=clientAuth\n"

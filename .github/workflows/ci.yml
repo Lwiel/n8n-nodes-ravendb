@@ -47,8 +47,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # 2.19.0 is the oldest n8n that passes agentOptions (the client certificate) to the TLS connection.
-        n8n: ['2.19.0', 'latest']
+        # 2.19.0 is the oldest n8n that passes agentOptions (the client certificate) to the TLS connection;
+        # 2.18.0 checks that older versions get a clear "upgrade n8n" error.
+        n8n: ['2.18.0', '2.19.0', 'latest']
 
     env:
       N8N_VERSION: ${{ matrix.n8n }}

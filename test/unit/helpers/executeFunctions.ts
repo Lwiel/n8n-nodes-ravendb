@@ -1,4 +1,10 @@
-import type { IDataObject, IExecuteFunctions, IHttpRequestOptions, INode } from 'n8n-workflow';
+import type {
+	IDataObject,
+	IExecuteFunctions,
+	IHttpRequestOptions,
+	IN8nHttpFullResponse,
+	INode,
+} from 'n8n-workflow';
 
 export interface ExecuteFunctionsOptions {
 	parameters: IDataObject | IDataObject[];
@@ -20,6 +26,31 @@ export const testNode: INode = {
 	position: [0, 0],
 	parameters: {},
 };
+
+const isHttpResponse = Symbol('httpResponse');
+
+type MarkedResponse = IN8nHttpFullResponse & { [isHttpResponse]: true };
+
+export function httpResponse(statusCode: number, body?: unknown): MarkedResponse {
+	return {
+		[isHttpResponse]: true,
+		statusCode,
+		body: body as IN8nHttpFullResponse['body'],
+		headers: {},
+	};
+}
+
+export function networkError(code: string) {
+	return Object.assign(new Error(`connect ${code}`), { code });
+}
+
+function toFullResponse(result: unknown): IN8nHttpFullResponse {
+	if (result !== null && typeof result === 'object' && isHttpResponse in result) {
+		const { statusCode, body, headers } = result as MarkedResponse;
+		return { statusCode, body, headers };
+	}
+	return { statusCode: 200, body: result as IN8nHttpFullResponse['body'], headers: {} };
+}
 
 export function createExecuteFunctions(options: ExecuteFunctionsOptions) {
 	const items = Array.isArray(options.parameters) ? options.parameters : [options.parameters];
@@ -47,7 +78,7 @@ export function createExecuteFunctions(options: ExecuteFunctionsOptions) {
 				request: IHttpRequestOptions,
 			) => {
 				requests.push({ credentialsType, options: request });
-				return await respond(request);
+				return toFullResponse(await respond(request));
 			},
 		},
 	};

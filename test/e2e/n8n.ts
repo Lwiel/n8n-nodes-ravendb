@@ -57,6 +57,10 @@ function writeWorkFile(name: string, content: unknown) {
 	return `/work/${name}`;
 }
 
+export async function resetUserManagement() {
+	await n8nCli(['user-management:reset']);
+}
+
 export async function n8nVersion() {
 	const output = await n8nCli(['--version']);
 	const version = /^(\d+\.\d+\.\d+)\s*$/m.exec(output)?.[1];

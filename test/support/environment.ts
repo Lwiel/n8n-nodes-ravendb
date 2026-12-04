@@ -10,11 +10,14 @@ export interface RavenDbTestEnvironment {
 	clientKey: string;
 	clientEncryptedKey: string;
 	clientKeyPassphrase: string;
+	clientPfxBase64: string;
 	untrustedCertificate: string;
 	untrustedKey: string;
 }
 
 export const repositoryRoot = resolve(process.cwd());
+
+export const n8nUrl = process.env.N8N_URL ?? 'http://localhost:5678';
 
 export const dockerDirectory = join(repositoryRoot, 'test', 'docker');
 
@@ -30,6 +33,7 @@ export function loadRavenDbTestEnvironment(): RavenDbTestEnvironment {
 		clientKey: read('client.key'),
 		clientEncryptedKey: read('client-encrypted.key'),
 		clientKeyPassphrase: 'test-passphrase',
+		clientPfxBase64: readFileSync(join(certificates, 'client.pfx')).toString('base64'),
 		untrustedCertificate: read('untrusted.pem'),
 		untrustedKey: read('untrusted.key'),
 	};
