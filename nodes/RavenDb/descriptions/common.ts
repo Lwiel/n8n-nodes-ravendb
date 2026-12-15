@@ -65,5 +65,5 @@ export const batchSizeOption: INodeProperties = {
 	typeOptions: { minValue: 1 },
 	default: 1000,
 	description:
-		'How many input items to send to RavenDB in one request. Each request is a transaction: if one item fails, none of the items in that request are written.',
+		'How many input items to send to RavenDB in one request. Each request is a transaction: if one item fails, none of the items in that request are written. With Continue On Fail, a failed request is sent again one item at a time.',
 };
