@@ -291,29 +291,65 @@ describe('batching', () => {
 		]);
 	});
 
-	it('fails every item of a rejected batch when Continue On Fail is set', async () => {
-		const conflict = {
-			Type: 'Raven.Client.Exceptions.ConcurrencyException',
-			Message: 'Document a/2 has change vector A:9-abc, but Delete was called with A:1-abc',
-		};
-		const { output } = await execute({
+	const conflict = {
+		Type: 'Raven.Client.Exceptions.ConcurrencyException',
+		Message: 'Document a/2 has change vector A:9-abc, but Delete was called with A:1-abc',
+	};
+	const rejectA2 = (request: IHttpRequestOptions) =>
+		bulkCommands(request.body).some((command) => command.Id === 'a/2')
+			? httpResponse(409, conflict)
+			: respondToBatch(request);
+
+	it('resends a rejected batch item by item when Continue On Fail is set, so only the failing item errors', async () => {
+		const { output, requests } = await execute({
 			parameters: [deleteItem('a/1'), deleteItem('a/2'), deleteItem('a/3'), deleteItem(' ')],
 			continueOnFail: true,
-			respond: (request) =>
-				bulkCommands(request.body).some((command) => command.Id === 'a/2')
-					? httpResponse(409, conflict)
-					: respondToBatch(request),
+			respond: rejectA2,
 		});
 
+		expect(requests.map((request) => bulkCommands(request.options.body).map((c) => c.Id))).toEqual([
+			['a/1', 'a/2'],
+			['a/1'],
+			['a/2'],
+			['a/3'],
+		]);
 		expect(output).toEqual([
-			{ json: { error: conflict.Message }, pairedItem: { item: 0 } },
+			{ json: { id: 'a/1', deleted: true }, pairedItem: { item: 0 } },
 			{ json: { error: conflict.Message }, pairedItem: { item: 1 } },
 			{ json: { id: 'a/3', deleted: true }, pairedItem: { item: 2 } },
 			{ json: { error: 'Document ID is required' }, pairedItem: { item: 3 } },
 		]);
 	});
 
-	it('reports a rejected batch at its first item', async () => {
+	it('does not resend item by item when the whole batch fails for a reason no item causes', async () => {
+		const unknownCertificate = {
+			Type: 'InvalidAuth',
+			Message: "The supplied client certificate 'CN=x' is unknown to the server.",
+		};
+		const { output, requests } = await execute({
+			parameters: [deleteItem('a/1'), deleteItem('a/2')],
+			continueOnFail: true,
+			respond: () => httpResponse(403, unknownCertificate),
+		});
+
+		expect(requests).toHaveLength(1);
+		expect(output.map((item) => item.json.error)).toEqual([
+			'RavenDB does not recognize the client certificate',
+			'RavenDB does not recognize the client certificate',
+		]);
+	});
+
+	it('reports a rejected batch at the item RavenDB names', async () => {
+		const { error } = await executeFailure({
+			parameters: [deleteItem('a/1'), deleteItem('a/2'), deleteItem('a/3')],
+			respond: rejectA2,
+		});
+
+		expect(error).toBeInstanceOf(NodeApiError);
+		expect(error).toMatchObject({ httpCode: '409', context: { itemIndex: 1 } });
+	});
+
+	it('reports a rejected batch at its first item when RavenDB names none of them', async () => {
 		const { error } = await executeFailure({
 			parameters: [deleteItem('a/1'), deleteItem('a/2'), deleteItem('a/3')],
 			respond: (request) =>
@@ -322,7 +358,19 @@ describe('batching', () => {
 					: respondToBatch(request),
 		});
 
-		expect(error).toBeInstanceOf(NodeApiError);
 		expect(error).toMatchObject({ httpCode: '409', context: { itemIndex: 2 } });
+	});
+
+	it('does not mistake an ID that only starts with another for it', async () => {
+		const { error } = await executeFailure({
+			parameters: [deleteItem('a/1'), deleteItem('a/1-A')],
+			respond: () =>
+				httpResponse(409, {
+					Type: 'Raven.Client.Exceptions.ConcurrencyException',
+					Message: 'Document a/1-A has change vector A:9-abc, but Delete was called with A:1-abc',
+				}),
+		});
+
+		expect(error).toMatchObject({ context: { itemIndex: 1 } });
 	});
 });
