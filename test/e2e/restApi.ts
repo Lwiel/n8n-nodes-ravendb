@@ -1,4 +1,9 @@
-import type { IDataObject, INodeCredentialTestResult, INodeListSearchResult } from 'n8n-workflow';
+import type {
+	IDataObject,
+	INodeCredentialTestResult,
+	INodeListSearchResult,
+	INodeTypeDescription,
+} from 'n8n-workflow';
 import { fetch } from 'undici';
 
 import { n8nUrl } from '../support/environment';
@@ -52,6 +57,14 @@ export async function signIn() {
 	}
 
 	return {
+		async nodeTypes(): Promise<INodeTypeDescription[]> {
+			const response = await fetch(`${n8nUrl}/types/nodes.json`, {
+				headers: { ...baseHeaders, cookie },
+			});
+			if (!response.ok) throw new Error(`Reading node types failed with ${response.status}`);
+			return (await response.json()) as INodeTypeDescription[];
+		},
+
 		async testCredential(credentialData: IDataObject): Promise<INodeCredentialTestResult> {
 			return await data<INodeCredentialTestResult>(
 				await post(

@@ -11,6 +11,7 @@ export interface ExecuteFunctionsOptions {
 	parameters: IDataObject | IDataObject[];
 	credentials?: IDataObject;
 	continueOnFail?: boolean;
+	node?: Partial<INode>;
 	respond?: (request: IHttpRequestOptions) => unknown;
 }
 
@@ -78,7 +79,7 @@ function sharedContext(
 ) {
 	const respond = options.respond ?? (() => undefined);
 	return {
-		getNode: () => testNode,
+		getNode: () => ({ ...testNode, ...options.node }),
 		getCredentials: async () => ({
 			serverUrl: 'http://localhost:8080',
 			useMtls: false,
