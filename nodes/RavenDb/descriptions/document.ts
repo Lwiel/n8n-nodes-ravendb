@@ -26,7 +26,7 @@ export const documentOperations: INodeProperties = {
 		{
 			name: 'Delete',
 			value: 'delete',
-			description: 'Delete a document by its ID',
+			description: 'Permanently delete a document by its ID',
 			action: 'Delete a document',
 		},
 		{
@@ -38,7 +38,8 @@ export const documentOperations: INodeProperties = {
 		{
 			name: 'Patch',
 			value: 'patch',
-			description: 'Change part of a document by running a JavaScript patch script on it',
+			description:
+				'Run a JavaScript patch script that changes a document. The script is written in the workflow, not by an AI Agent.',
 			action: 'Patch a document',
 		},
 	],
@@ -88,7 +89,7 @@ export const documentFields: INodeProperties[] = [
 		default: '',
 		placeholder: 'this.Total += args.amount;',
 		description:
-			'JavaScript run against the document. Use "this" for the document and "args" for the script parameters.',
+			'JavaScript run against the document. Use "this" for the document and "args" for the script parameters. It cannot come from $fromAI: let an AI Agent fill Script Parameters instead.',
 		required: true,
 		displayOptions: show(['patch']),
 	},

@@ -1,8 +1,11 @@
+import { assertNotFromAi } from '../../aiAgent';
 import { getRequiredString, parseJsonObject } from '../../utils';
 import { changeVectorOf, type WriteOperation } from './batch';
 
 export const patch: WriteOperation = {
 	buildCommand(itemIndex) {
+		assertNotFromAi.call(this, 'patchScript', 'Patch Script', itemIndex);
+		assertNotFromAi.call(this, 'options.scriptIfMissing', 'Script If Missing', itemIndex);
 		const values = parseJsonObject(
 			this.getNode(),
 			this.getNodeParameter('scriptParameters', itemIndex, {}),

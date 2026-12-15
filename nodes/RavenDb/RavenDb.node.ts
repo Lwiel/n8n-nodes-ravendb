@@ -13,6 +13,7 @@ import { getDocuments } from './actions/document/get';
 import { patch } from './actions/document/patch';
 import { upsert } from './actions/document/upsert';
 import { runQueries } from './actions/query/run';
+import { allowFromAiAgentField, assertAllowedForAiAgent } from './aiAgent';
 import { databaseField } from './descriptions/common';
 import { documentFields, documentOperations } from './descriptions/document';
 import { queryFields, queryOperations } from './descriptions/query';
@@ -63,6 +64,7 @@ export class RavenDb implements INodeType {
 			documentOperations,
 			queryOperations,
 			databaseField,
+			allowFromAiAgentField,
 			...documentFields,
 			...queryFields,
 		],
@@ -76,6 +78,7 @@ export class RavenDb implements INodeType {
 	async execute(this: IExecuteFunctions): Promise<INodeExecutionData[][]> {
 		const resource = this.getNodeParameter('resource', 0) as string;
 		const operation = this.getNodeParameter('operation', 0) as string;
+		assertAllowedForAiAgent.call(this, resource, operation);
 
 		if (resource === 'query' && operation === 'run') {
 			return [await runQueries.call(this)];
