@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- With **Continue On Fail**, a rejected batch is sent again one item at a time, so only the items that fail get an error; without it, the error names the item RavenDB rejected.
+- As an AI Agent tool, **Delete** and **Patch** need **Allow From AI Agent** turned on, and a patch script cannot come from `$fromAI`.
 - **Create** and **Create or Update** require a collection, from the picker or `@metadata.@collection`, instead of storing the document in `@empty` where collection queries never find it.
 - Document operations: **Create** (fails if the ID exists; empty ID lets RavenDB generate one from the collection), **Create or Update**, **Patch** (JavaScript patch script with parameters and an optional script for a missing document) and **Delete**. The old **Create or Update** (`put`) operation value is now `upsert`.
 - Writes take an optional **Change Vector** for optimistic concurrency and output `id`, `changeVector` and the operation's status.

@@ -71,8 +71,13 @@ The node does not send one request per input item:
 - **Create**, **Create or Update**, **Patch** and **Delete** send their items in
   one batch request per database, up to **Batch Size** items (default 1000).
   A batch is a transaction: if one item fails, for example on a change vector
-  check, none of the items in that batch are written. With **Continue On Fail**,
-  every item of a failed batch gets the error.
+  check, none of the items in that batch are written.
+  - With **Continue On Fail**, the node then sends that batch's items again one
+    at a time, so only the items that really fail get an error and the rest
+    are written.
+  - With **Stop Workflow**, the error names the item RavenDB rejected. Batches
+    sent before the failing one stay written, so re-running the workflow sends
+    them again: use **Create or Update** or a change vector if that matters.
 
 ### Write output and optimistic concurrency
 
@@ -89,6 +94,21 @@ Write operations output one item per input item:
 change vector, so a change someone else made since you read it is not
 overwritten. Use the `@metadata.@change-vector` a **Get** returned, or the
 `changeVector` an earlier write returned.
+
+### Using the node as an AI Agent tool
+
+The node can be added as a tool for n8n's AI Agent. Two guards keep an agent
+from changing data you did not mean it to:
+
+- **Delete** and **Patch** are turned off when the node runs as a tool, until
+  you turn on **Allow From AI Agent** on that tool. Ordinary workflows are not
+  affected.
+- **Patch Script** and **Script If Missing** cannot come from `$fromAI`: the
+  script is written in the workflow, and the agent can only fill **Script
+  Parameters**.
+
+Before allowing an agent to delete or patch documents, consider n8n's human
+review for tool calls, so a person approves each change.
 
 ## Why no `ravendb` SDK
 

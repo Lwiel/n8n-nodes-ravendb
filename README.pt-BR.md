@@ -73,8 +73,13 @@ O node não envia uma requisição por item de entrada:
 - **Create**, **Create or Update**, **Patch** e **Delete** enviam seus itens em
   uma requisição em lote por banco, com até **Batch Size** itens (padrão 1000).
   Um lote é uma transação: se um item falhar, por exemplo numa verificação de
-  change vector, nenhum item daquele lote é gravado. Com **Continue On Fail**,
-  todos os itens de um lote que falhou recebem o erro.
+  change vector, nenhum item daquele lote é gravado.
+  - Com **Continue On Fail**, o node reenvia os itens desse lote um a um, então
+    só os itens que realmente falham recebem um erro e os demais são gravados.
+  - Com **Stop Workflow**, o erro aponta o item que o RavenDB rejeitou. Lotes
+    enviados antes do que falhou continuam gravados, então executar o workflow
+    de novo os envia outra vez: use **Create or Update** ou um change vector se
+    isso importar.
 
 ### Saída das gravações e concorrência otimista
 
@@ -91,6 +96,21 @@ opcional. A gravação só acontece se o documento ainda tiver esse change
 vector, então uma alteração feita por outra pessoa depois da sua leitura não é
 sobrescrita. Use o `@metadata.@change-vector` retornado por um **Get**, ou o
 `changeVector` retornado por uma gravação anterior.
+
+### Usando o node como ferramenta do AI Agent
+
+O node pode ser adicionado como ferramenta do AI Agent da n8n. Duas proteções
+evitam que um agente altere dados que você não pretendia:
+
+- **Delete** e **Patch** ficam desativados quando o node roda como ferramenta,
+  até você ativar **Allow From AI Agent** nessa ferramenta. Workflows comuns
+  não são afetados.
+- **Patch Script** e **Script If Missing** não podem vir de `$fromAI`: o script
+  é escrito no workflow, e o agente só pode preencher **Script Parameters**.
+
+Antes de permitir que um agente exclua ou altere documentos, considere a
+revisão humana da n8n para chamadas de ferramenta, para que uma pessoa aprove
+cada alteração.
 
 ## Por que não usar o SDK `ravendb`
 
